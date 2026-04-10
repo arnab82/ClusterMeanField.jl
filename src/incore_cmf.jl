@@ -63,24 +63,31 @@ end
 
 
 """
-    cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_rdm1::RDM1{T}, fspace; 
-                          use_pyscf = true, 
-                          verbose   = 1, 
-                          sequential= false, 
-                          spin_avg  = true, 
+    cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_rdm1::RDM1{T}, fspace;
+                          use_pyscf = true,
+                          verbose   = 1,
+                          sequential= false,
+                          spin_avg  = true,
                           tol_ci    = 1e-8,
-                          maxiter_ci    = 100
+                          maxiter_ci    = 100,
+                          sci_thresh    = nothing
     ) where T
 
-Perform single CMF-CI iteration, returning new energy, and density
+Perform single CMF-CI iteration, returning new energy, and density.
+
+When `use_pyscf=true` and `sci_thresh` is set to a float (e.g. `1e-3`), each cluster
+is solved with PySCF's selected-CI (`pyscf.selected_ci`) instead of full CI.
+`sci_thresh` is the selection threshold ε₁: determinants with
+|⟨D|H|ψ⟩| / ΔE > sci_thresh are added to the variational space.
 """
-function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_rdm1::RDM1{T}, fspace; 
-                          use_pyscf = true, 
-                          verbose   = 1, 
-                          sequential= false, 
-                          spin_avg  = true, 
+function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_rdm1::RDM1{T}, fspace;
+                          use_pyscf = true,
+                          verbose   = 1,
+                          sequential= false,
+                          spin_avg  = true,
                           tol_ci    = 1e-8,
-                          maxiter_ci    = 100
+                          maxiter_ci    = 100,
+                          sci_thresh    = nothing
     ) where T
     rdm1 = deepcopy(in_rdm1)
     rdm1_dict = Dict{Integer,RDM1{T}}()
@@ -123,12 +130,25 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
             
             verbose < 2 || @printf(" Slater Det Energy: %12.8f\n", e)
         else
-          
-            if use_pyscf
+
+            if use_pyscf && sci_thresh !== nothing
+                selected_ci = pyimport("pyscf.fci.selected_ci")
+                cisolver = selected_ci.SCI()
+                cisolver.max_cycle = maxiter_ci
+                cisolver.conv_tol = tol_ci
+                cisolver.select_cutoff = sci_thresh
+                cisolver.ci_coeff_cutoff = sci_thresh
+                verbose > 1 && @printf(" SCI thresh: %.2e  norb: %i  nelec: (%i,%i)\n", sci_thresh, no, na, nb)
+                e, vsci = cisolver.kernel(ints_i.h1, ints_i.h2, no, (na, nb), ecore=ints_i.h0)
+                (d1a, d1b), (d2aa, d2ab, d2bb) = cisolver.make_rdm12s(vsci, no, (na, nb))
+
+                d1 = RDM1(d1a, d1b)
+                d2 = RDM2(d2aa, d2ab, d2bb)
+            elseif use_pyscf
                 pyscf = pyimport("pyscf")
                 fci = pyimport("pyscf.fci")
                 cisolver = pyscf.fci.direct_spin1.FCI()
-                cisolver.max_cycle = maxiter_ci 
+                cisolver.max_cycle = maxiter_ci
                 cisolver.conv_tol = tol_ci
                 cisolver.conv_tol_residual = tol_ci
                 #cisolver.lindep = 1e-8
@@ -150,12 +170,12 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
                 #                v = reshape(v, (ansatz.dima, ansatz.dimb))
                 #                v = Matrix(v')
                 #                v = reshape(v, (ansatz.dima * ansatz.dimb, 1))
-                #        
+                #
                 #                ansatz_flipped = FCIAnsatz(length(ci), fspace[ci.idx][2],fspace[ci.idx][1])
                 #                solution_flipped = Solution(ansatz_flipped, solution.energies, v)
                 #                #solution_flipped = solve(ints_i, ansatz_flipped, solver)
                 #                _d1a, _d1b, _d2aa, _d2bb, _d2ab = compute_1rdm_2rdm(solution_flipped)
-                #               
+                #
                 #                d1a = (d1a + _d1a) * .5
                 #                d1b = (d1b + _d1b) * .5
                 #                d2aa = (d2aa + _d2aa) * .5
@@ -179,7 +199,7 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
             ab = reshape(ab, (no, no, no, no))
             d2.ab .= ab
         end
-        
+
         rdm1_dict[ci.idx] = d1
         rdm2_dict[ci.idx] = d2
 
@@ -189,7 +209,7 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
         end
     end
     e_curr = compute_energy(ints, rdm1_dict, rdm2_dict, clusters, verbose=verbose)
-    
+
     if verbose > 0
         @printf(" CMF-CI Curr: Elec %12.8f Total %12.8f\n", e_curr-ints.h0, e_curr)
     end
@@ -198,24 +218,31 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
 end
 
 """
-    cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_rdm1::RDM1{T}, fspace, ansatze::Vector{<:Ansatz}; 
-                          use_pyscf = true, 
-                          verbose   = 1, 
-                          sequential= false, 
-                          spin_avg  = true, 
+    cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_rdm1::RDM1{T}, fspace, ansatze::Vector{<:Ansatz};
+                          use_pyscf = true,
+                          verbose   = 1,
+                          sequential= false,
+                          spin_avg  = true,
                           tol_ci    = 1e-8,
-                          maxiter_ci    = 100
+                          maxiter_ci    = 100,
+                          sci_thresh    = nothing
     ) where T
 
-Perform single CMF-CI iteration, returning new energy, and density
+Perform single CMF-CI iteration, returning new energy, and density.
+
+When `use_pyscf=true` and `sci_thresh` is set to a float (e.g. `1e-3`), each cluster
+is solved with PySCF's selected-CI (`pyscf.selected_ci`) instead of full CI.
+`sci_thresh` is the selection threshold ε₁: determinants with
+|⟨D|H|ψ⟩| / ΔE > sci_thresh are added to the variational space.
 """
-function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_rdm1::RDM1{T}, fspace, ansatze::Vector{<:Ansatz}; 
-                          use_pyscf = true, 
-                          verbose   = 1, 
-                          sequential= false, 
-                          spin_avg  = true, 
+function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_rdm1::RDM1{T}, fspace, ansatze::Vector{<:Ansatz};
+                          use_pyscf = true,
+                          verbose   = 1,
+                          sequential= false,
+                          spin_avg  = true,
                           tol_ci    = 1e-8,
-                          maxiter_ci    = 100
+                          maxiter_ci    = 100,
+                          sci_thresh    = nothing
     ) where T
     rdm1 = deepcopy(in_rdm1)
     rdm1_dict = Dict{Integer,RDM1{T}}()
@@ -258,12 +285,25 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
             e = compute_energy(ints_i, d1)
             verbose < 2 || @printf(" Slater Det Energy: %12.8f\n", e)
         else
-            
-            if use_pyscf && typeof(ansatz) == FCIAnsatz
+
+            if use_pyscf && sci_thresh !== nothing
+                selected_ci = pyimport("pyscf.fci.selected_ci")
+                cisolver = selected_ci.SCI()
+                cisolver.max_cycle = maxiter_ci
+                cisolver.conv_tol = tol_ci
+                cisolver.select_cutoff = sci_thresh
+                cisolver.ci_coeff_cutoff = sci_thresh
+                verbose > 1 && @printf(" SCI thresh: %.2e  norb: %i  nelec: (%i,%i)\n", sci_thresh, no, na, nb)
+                e, vsci = cisolver.kernel(ints_i.h1, ints_i.h2, no, (na, nb), ecore=ints_i.h0)
+                (d1a, d1b), (d2aa, d2ab, d2bb) = cisolver.make_rdm12s(vsci, no, (na, nb))
+
+                d1 = RDM1(d1a, d1b)
+                d2 = RDM2(d2aa, d2ab, d2bb)
+            elseif use_pyscf && typeof(ansatz) == FCIAnsatz
                 pyscf = pyimport("pyscf")
                 fci = pyimport("pyscf.fci")
                 cisolver = pyscf.fci.direct_spin1.FCI()
-                cisolver.max_cycle = maxiter_ci 
+                cisolver.max_cycle = maxiter_ci
                 cisolver.conv_tol = tol_ci
                 cisolver.conv_tol_residual = tol_ci
                 #cisolver.lindep = 1e-8
@@ -274,7 +314,7 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
                 d1 = RDM1(d1a, d1b)
                 d2 = RDM2(d2aa, d2ab, d2bb)
             else
-          
+
                 solver = SolverSettings(verbose=1, tol=tol_ci, maxiter=maxiter_ci)
                 solution = ActiveSpaceSolvers.solve(ints_i, ansatz, solver)
                 d1a, d1b, d2aa, d2bb, d2ab = compute_1rdm_2rdm(solution)
@@ -296,7 +336,7 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
             ab = reshape(ab, (no, no, no, no))
             d2.ab .= ab
         end
-        
+
         rdm1_dict[i] = d1
         rdm2_dict[i] = d2
 
@@ -306,7 +346,7 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
         end
     end
     e_curr = compute_energy(ints, rdm1_dict, rdm2_dict, clusters, verbose=verbose)
-    
+
     if verbose > 0
         @printf(" CMF-CI Curr: Elec %12.8f Total %12.8f\n", e_curr-ints.h0, e_curr)
     end
@@ -317,41 +357,45 @@ end
 
 
 """
-    cmf_ci(ints, clusters, fspace, in_rdm1::RDM1; 
-                maxiter_ci  = 100, 
-                maxiter_d1  = 20, 
-                tol_d1      = 1e-6, 
-                tol_ci      = 1e-8, 
+    cmf_ci(ints, clusters, fspace, in_rdm1::RDM1;
+                maxiter_ci  = 100,
+                maxiter_d1  = 20,
+                tol_d1      = 1e-6,
+                tol_ci      = 1e-8,
                 verbose     = 1,
-                sequential  = false)
+                sequential  = false,
+                sci_thresh  = nothing)
 
 Optimize the 1RDM for CMF-CI
 
 #Arguments
 - `ints::InCoreInts`: integrals for full system
 - `clusters::Vector{MOCluster}`: vector of cluster objects
-- `fspace::Vector{Vector{Integer}}`: vector of particle number occupations for each cluster specifying the sectors of fock space 
+- `fspace::Vector{Vector{Integer}}`: vector of particle number occupations for each cluster specifying the sectors of fock space
 - `in_rdm1`: initial guess for 1particle density matrix
-- `tol_d1`: Convergence threshold for change in density 
-- `tol_ci`: Convergence threshold for the cluster CI problems 
+- `tol_d1`: Convergence threshold for change in density
+- `tol_ci`: Convergence threshold for the cluster CI problems
 - `maxiter_d1`: Max number of iterations for density optimization
 - `maxiter_ci`: Max number of iterations for CI diagonalization
-- `sequential`: Use the density matrix of the previous cluster in a cMF iteration to form effective integrals. Improves comvergence, may depend on cluster orderings   
-- `verbose`: Printing level 
-    
+- `sequential`: Use the density matrix of the previous cluster in a cMF iteration to form effective integrals. Improves comvergence, may depend on cluster orderings
+- `verbose`: Printing level
+- `sci_thresh`: If set (e.g. `1e-3`), use PySCF selected-CI instead of FCI for each cluster.
+    This is the selection threshold ε₁ passed to `pyscf.selected_ci.SCI`.
+
 # Returns
 - `e`: Energy
 - `rdm1_dict`: Dictionary of 1RDMs; cluster index --> RDM1
 - `rdm2_dict`: Dictionary of 2RDMs; cluster index --> RDM2
 """
-function cmf_ci(ints, clusters, fspace, in_rdm1::RDM1; 
-                maxiter_ci  = 100, 
-                maxiter_d1  = 20, 
-                tol_d1      = 1e-6, 
-                tol_ci      = 1e-8, 
+function cmf_ci(ints, clusters, fspace, in_rdm1::RDM1;
+                maxiter_ci  = 100,
+                maxiter_d1  = 20,
+                tol_d1      = 1e-6,
+                tol_ci      = 1e-8,
                 verbose     = 1,
-                use_pyscf = true, 
-                sequential  = false)
+                use_pyscf   = true,
+                sequential  = false,
+                sci_thresh  = nothing)
     rdm1 = deepcopy(in_rdm1)
     energies = []
     e_prev = 0
@@ -368,12 +412,13 @@ function cmf_ci(ints, clusters, fspace, in_rdm1::RDM1;
             println(" CMF CI Iter: ", iter)
             println(" ------------------------------------------ ")
         end
-        e_curr, rdm1_dict, rdm2_dict = cmf_ci_iteration(ints, clusters, rdm1, fspace, 
+        e_curr, rdm1_dict, rdm2_dict = cmf_ci_iteration(ints, clusters, rdm1, fspace,
                                                         maxiter_ci  = maxiter_ci,
                                                         tol_ci      = tol_ci,
                                                         verbose     = verbose,
                                                         use_pyscf   = use_pyscf,
-                                                        sequential  = sequential
+                                                        sequential  = sequential,
+                                                        sci_thresh  = sci_thresh
                                                        )
         rdm1_curr = assemble_full_rdm(clusters, rdm1_dict)
 
@@ -403,42 +448,46 @@ function cmf_ci(ints, clusters, fspace, in_rdm1::RDM1;
 end
 
 """
-    cmf_ci(ints, clusters, fspace, ansatze::Vector{<:Ansatz}, in_rdm1::RDM1; 
-                maxiter_ci  = 100, 
-                maxiter_d1  = 20, 
-                tol_d1      = 1e-6, 
-                tol_ci      = 1e-8, 
+    cmf_ci(ints, clusters, fspace, ansatze::Vector{<:Ansatz}, in_rdm1::RDM1;
+                maxiter_ci  = 100,
+                maxiter_d1  = 20,
+                tol_d1      = 1e-6,
+                tol_ci      = 1e-8,
                 verbose     = 1,
-                sequential  = false) 
+                sequential  = false,
+                sci_thresh  = nothing)
 
 Optimize the 1RDM for CMF-CI
 
 #Arguments
 - `ints::InCoreInts`: integrals for full system
 - `clusters::Vector{MOCluster}`: vector of cluster objects
-- `fspace::Vector{Vector{Integer}}`: vector of particle number occupations for each cluster specifying the sectors of fock space 
+- `fspace::Vector{Vector{Integer}}`: vector of particle number occupations for each cluster specifying the sectors of fock space
 - `ansatze`:: Vector{<:Ansatz}} from ActiveSpaceSolvers to determine RASCI or FCI has to be  done inside each cmf cluster
 - `in_rdm1`: initial guess for 1particle density matrix
-- `tol_d1`: Convergence threshold for change in density 
-- `tol_ci`: Convergence threshold for the cluster CI problems 
+- `tol_d1`: Convergence threshold for change in density
+- `tol_ci`: Convergence threshold for the cluster CI problems
 - `maxiter_d1`: Max number of iterations for density optimization
 - `maxiter_ci`: Max number of iterations for CI diagonalization
-- `sequential`: Use the density matrix of the previous cluster in a cMF iteration to form effective integrals. Improves comvergence, may depend on cluster orderings   
-- `verbose`: Printing level 
-    
+- `sequential`: Use the density matrix of the previous cluster in a cMF iteration to form effective integrals. Improves comvergence, may depend on cluster orderings
+- `verbose`: Printing level
+- `sci_thresh`: If set (e.g. `1e-3`), use PySCF selected-CI instead of FCI for each cluster.
+    This takes priority over the ansatz type and `use_pyscf` flag.
+
 # Returns
 - `e`: Energy
 - `rdm1_dict`: Dictionary of 1RDMs; cluster index --> RDM1
 - `rdm2_dict`: Dictionary of 2RDMs; cluster index --> RDM2
 """
-function cmf_ci(ints, clusters, fspace, ansatze::Vector{<:Ansatz}, in_rdm1::RDM1; 
-                maxiter_ci  = 100, 
-                maxiter_d1  = 20, 
-                tol_d1      = 1e-6, 
-                tol_ci      = 1e-8, 
+function cmf_ci(ints, clusters, fspace, ansatze::Vector{<:Ansatz}, in_rdm1::RDM1;
+                maxiter_ci  = 100,
+                maxiter_d1  = 20,
+                tol_d1      = 1e-6,
+                tol_ci      = 1e-8,
                 verbose     = 1,
-                use_pyscf = true, 
-                sequential  = false) 
+                use_pyscf   = true,
+                sequential  = false,
+                sci_thresh  = nothing) 
     rdm1 = deepcopy(in_rdm1)
     # println(size(rdm1))
     energies = []
@@ -461,7 +510,8 @@ function cmf_ci(ints, clusters, fspace, ansatze::Vector{<:Ansatz}, in_rdm1::RDM1
                                                         tol_ci      = tol_ci,
                                                         verbose     = verbose,
                                                         use_pyscf   = use_pyscf,
-                                                        sequential  = sequential
+                                                        sequential  = sequential,
+                                                        sci_thresh  = sci_thresh
                                                        )
         rdm1_curr = assemble_full_rdm(clusters, rdm1_dict)
         # println(size(rdm1_curr))

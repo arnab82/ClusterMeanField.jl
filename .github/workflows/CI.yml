@@ -3,11 +3,10 @@ on:
   push:
     branches:
       - main
+      - sci-solver
     tags: '*'
   pull_request:
 concurrency:
-  # Skip intermediate builds: always.
-  # Cancel intermediate builds: only if it is a pull request build.
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
 jobs:
@@ -18,47 +17,47 @@ jobs:
       fail-fast: false
       matrix:
         version:
-          - '1.7'
           - '1.8'
+          - '1.10'
         os:
           - ubuntu-latest
-          - macOS-latest 
+          - macOS-latest
         arch:
           - x64
+        exclude:
+          # macOS-latest runners are arm64; x64 is not available there
+          - os: macOS-latest
+            arch: x64
+        include:
+          - os: macOS-latest
+            version: '1.10'
+            arch: aarch64
     steps:
-      - uses: actions/checkout@v2
-      - uses: julia-actions/setup-julia@v1
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.version }}
           arch: ${{ matrix.arch }}
-      - uses: actions/setup-python@v2
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.9' 
-      - uses: julia-actions/cache@v1
-        env:
-          JULIA_NUM_THREADS: 2
-        #- uses: julia-actions/julia-buildpkg@v1
-        #      - uses: julia-actions/julia-runtest@v1
-      - run: echo " we are starting here"
-      - name: List files in the repository
-        run: |
-          ls ${{ github.workspace }}
+          python-version: '3.11'
+      - uses: julia-actions/cache@v2
       - name: Install python dependencies
         run: |
-          which python; 
-          python -V; 
-          pip install -r requirements.txt; 
-      - name: Run Julia tests
+          which python
+          python -V
+          pip install -r requirements.txt
+      - name: Build PyCall against chosen Python
         run: |
-          export TPSCI_PYTHON=$(which python)  
-          export PYTHON=$(which python)  
-          echo $(which python)
-          pip freeze; 
-          echo "Contents of current directory:"
-          ls -al
-          echo "done."
-          julia --color=yes --project=./ -e 'using Pkg; Pkg.build("PyCall"); Pkg.test();'
+          export PYTHON=$(which python)
+          julia --color=yes --project=./ -e 'using Pkg; Pkg.build("PyCall")'
+      - name: Run Julia tests
+        env:
+          JULIA_NUM_THREADS: 2
+          PYTHON: ${{ env.pythonLocation }}/bin/python3
+        run: |
+          julia --color=yes --project=./ -e 'using Pkg; Pkg.test()'
       - uses: julia-actions/julia-processcoverage@v1
-      - uses: codecov/codecov-action@v2
+      - uses: codecov/codecov-action@v4
         with:
           files: lcov.info

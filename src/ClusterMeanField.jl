@@ -14,6 +14,7 @@ using ActiveSpaceSolvers
 export form_1rdm_dressed_ints
 export cmf_ci
 export cmf_oo
+export assemble_full_rdm
 
 export pyscf_do_scf
 export make_pyscf_mole

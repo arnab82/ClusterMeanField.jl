@@ -138,6 +138,7 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
                 cisolver.conv_tol = tol_ci
                 cisolver.select_cutoff = sci_thresh
                 cisolver.ci_coeff_cutoff = sci_thresh
+                cisolver.verbose = verbose < 2 ? 0 : 4
                 verbose > 1 && @printf(" SCI thresh: %.2e  norb: %i  nelec: (%i,%i)\n", sci_thresh, no, na, nb)
                 e, vsci = cisolver.kernel(ints_i.h1, ints_i.h2, no, (na, nb), ecore=ints_i.h0)
                 (d1a, d1b), (d2aa, d2ab, d2bb) = cisolver.make_rdm12s(vsci, no, (na, nb))
@@ -159,7 +160,7 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
                 d1 = RDM1(d1a, d1b)
                 d2 = RDM2(d2aa, d2ab, d2bb)
             else
-                solver = SolverSettings(verbose=1, tol=tol_ci, maxiter=maxiter_ci)
+                solver = SolverSettings(verbose=verbose > 1 ? 1 : 0, tol=tol_ci, maxiter=maxiter_ci)
                 solution = ActiveSpaceSolvers.solve(ints_i, ansatz, solver)
                 d1a, d1b, d2aa, d2bb, d2ab = compute_1rdm_2rdm(solution)
 
@@ -293,6 +294,7 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
                 cisolver.conv_tol = tol_ci
                 cisolver.select_cutoff = sci_thresh
                 cisolver.ci_coeff_cutoff = sci_thresh
+                cisolver.verbose = verbose < 2 ? 0 : 4
                 verbose > 1 && @printf(" SCI thresh: %.2e  norb: %i  nelec: (%i,%i)\n", sci_thresh, no, na, nb)
                 e, vsci = cisolver.kernel(ints_i.h1, ints_i.h2, no, (na, nb), ecore=ints_i.h0)
                 (d1a, d1b), (d2aa, d2ab, d2bb) = cisolver.make_rdm12s(vsci, no, (na, nb))
@@ -315,7 +317,7 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
                 d2 = RDM2(d2aa, d2ab, d2bb)
             else
 
-                solver = SolverSettings(verbose=1, tol=tol_ci, maxiter=maxiter_ci)
+                solver = SolverSettings(verbose=verbose > 1 ? 1 : 0, tol=tol_ci, maxiter=maxiter_ci)
                 solution = ActiveSpaceSolvers.solve(ints_i, ansatz, solver)
                 d1a, d1b, d2aa, d2bb, d2ab = compute_1rdm_2rdm(solution)
 
@@ -1699,11 +1701,11 @@ function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fsp
                     tol_ci          = 1e-8,
                     verbose         = 0,
                     step_trust_region=0.95,
-                    use_pyscf=true,
+                    use_pyscf       =true,
                     zero_intra_rots =true,
                     sequential      = false,
-                    trust_region=false,
-                    use_linearsolve=true,
+                    trust_region    =false,
+                    use_linearsolve =true,
                     sci_thresh      = nothing
     ) where T
     #={{{=#
@@ -1928,9 +1930,9 @@ function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fsp
                     tol_ci          = 1e-8,
                     verbose         = 0,
                     step_trust_region=0.95,
-                    use_pyscf=true,
+                    use_pyscf       =true,
                     sequential      = false,
-                    trust_region=false,
+                    trust_region    =false,
                     sci_thresh      = nothing
     ) where T
     #={{{=#

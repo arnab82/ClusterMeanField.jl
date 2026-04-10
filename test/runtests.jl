@@ -6,4 +6,5 @@ using Test
     include("test_savg.jl")
     include("test_gd.jl")
     include("test_hessian.jl")
+    include("test_sci_vs_fci.jl")
 end

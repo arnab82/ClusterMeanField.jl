@@ -17,21 +17,13 @@ jobs:
       fail-fast: false
       matrix:
         version:
+          - '1.7'
           - '1.8'
-          - '1.10'
         os:
           - ubuntu-latest
           - macOS-latest
         arch:
           - x64
-        exclude:
-          # macOS-latest runners are arm64; x64 is not available there
-          - os: macOS-latest
-            arch: x64
-        include:
-          - os: macOS-latest
-            version: '1.10'
-            arch: aarch64
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2

@@ -569,17 +569,18 @@ Do CMF with orbital optimization
 - `verbose`: Printing level 
 - `method`: optimization method
 """
-function cmf_oo(ints::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, dguess::RDM1{T}; 
-                max_iter_oo=100, 
-                max_iter_ci=100, 
+function cmf_oo(ints::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, dguess::RDM1{T};
+                max_iter_oo=100,
+                max_iter_ci=100,
                 gconv=1e-6,
                 tol_d1=1e-7,
-                tol_ci=1e-8, 
-                verbose=0, 
-                method="bfgs", 
+                tol_ci=1e-8,
+                verbose=0,
+                method="bfgs",
                 alpha=nothing,
-                use_pyscf=true, 
-                sequential=false) where T
+                use_pyscf=true,
+                sequential=false,
+                sci_thresh=nothing) where T
     norb = size(ints.h1)[1]
 
     #   
@@ -607,17 +608,18 @@ function cmf_oo(ints::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, dguess
         K = unpack_gradient(k, norb)
         U = exp(K)
         ints_tmp = orbital_rotation(ints,U)
-        e, rdm1_dict, _ = cmf_ci(ints_tmp, clusters, fspace, orbital_rotation(d1_curr, U), 
+        e, rdm1_dict, _ = cmf_ci(ints_tmp, clusters, fspace, orbital_rotation(d1_curr, U),
                                          tol_d1=tol_d1,
-                                         tol_ci=tol_ci, 
-                                         verbose=0, 
-                                         use_pyscf= use_pyscf,
-                                         sequential=sequential)
-        
+                                         tol_ci=tol_ci,
+                                         verbose=0,
+                                         use_pyscf=use_pyscf,
+                                         sequential=sequential,
+                                         sci_thresh=sci_thresh)
+
         d1_tmp = assemble_full_rdm(clusters, rdm1_dict)
         d1_tmp = orbital_rotation(d1_tmp, U')
         e_tmp = e
-        
+
         return e
     end
 
@@ -628,10 +630,11 @@ function cmf_oo(ints::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, dguess
         norb = n_orb(ints)
         K = unpack_gradient(kappa, norb)
         U = exp(K)
-       
+
         ints_tmp = orbital_rotation(ints,U)
-        e, rdm1_dict, rdm2_dict = cmf_ci(ints_tmp, clusters, fspace, orbital_rotation(d1_curr,U), 
-                                         tol_d1=tol_d1,tol_ci=tol_ci, verbose=verbose,use_pyscf=use_pyscf)
+        e, rdm1_dict, rdm2_dict = cmf_ci(ints_tmp, clusters, fspace, orbital_rotation(d1_curr,U),
+                                         tol_d1=tol_d1, tol_ci=tol_ci, verbose=verbose, use_pyscf=use_pyscf,
+                                         sci_thresh=sci_thresh)
 
         gd1, gd2 = assemble_full_rdm(clusters, rdm1_dict, rdm2_dict)
         gout = build_orbital_gradient(ints_tmp, gd1, gd2)
@@ -639,23 +642,23 @@ function cmf_oo(ints::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, dguess
         return gout
     end
 
-    #   
+    #
     #   Define Callback for logging and checking for convergence
     #
     function callback(k)
-       
+
         # reset initial RDM guess for each cmf_ci
-        d1_curr  = deepcopy(d1_tmp) 
+        d1_curr  = deepcopy(d1_tmp)
         e_curr   = e_tmp
         g_curr   = g_tmp
 
         iter += 1
-        if (g_curr < gconv) 
+        if (g_curr < gconv)
             @printf("*ooCMF Iter: %4i Total= %16.12f Active= %16.12f G= %12.2e\n", iter, e_curr, e_curr-ints.h0, g_curr)
-            return true 
+            return true
         else
             @printf(" ooCMF Iter: %4i Total= %16.12f Active= %16.12f G= %12.2e\n", iter, e_curr, e_curr-ints.h0, g_curr)
-            return false 
+            return false
         end
     end
 
@@ -720,17 +723,18 @@ Do CMF with orbital optimization
 - `verbose`: Printing level 
 - `method`: optimization method
 """
-function cmf_oo(ints::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, ansatze::Vector{<:Ansatz}, dguess::RDM1{T}; 
-                max_iter_oo=100, 
-                max_iter_ci=100, 
+function cmf_oo(ints::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, ansatze::Vector{<:Ansatz}, dguess::RDM1{T};
+                max_iter_oo=100,
+                max_iter_ci=100,
                 gconv=1e-6,
                 tol_d1=1e-7,
-                tol_ci=1e-8, 
-                verbose=0, 
-                method="bfgs", 
+                tol_ci=1e-8,
+                verbose=0,
+                method="bfgs",
                 alpha=nothing,
-                use_pyscf=true, 
-                sequential=false) where T
+                use_pyscf=true,
+                sequential=false,
+                sci_thresh=nothing) where T
     norb = size(ints.h1)[1]
 
     #   
@@ -758,17 +762,18 @@ function cmf_oo(ints::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, ansatz
         K = unpack_gradient(k, norb)
         U = exp(K)
         ints_tmp = orbital_rotation(ints,U)
-        e, rdm1_dict, _ = cmf_ci(ints_tmp, clusters, fspace, ansatze, orbital_rotation(d1_curr, U), 
+        e, rdm1_dict, _ = cmf_ci(ints_tmp, clusters, fspace, ansatze, orbital_rotation(d1_curr, U),
                                          tol_d1=tol_d1,
-                                         tol_ci=tol_ci, 
-                                         verbose=0, 
-                                         use_pyscf= use_pyscf,
-                                         sequential=sequential)
-        
+                                         tol_ci=tol_ci,
+                                         verbose=0,
+                                         use_pyscf=use_pyscf,
+                                         sequential=sequential,
+                                         sci_thresh=sci_thresh)
+
         d1_tmp = assemble_full_rdm(clusters, rdm1_dict)
         d1_tmp = orbital_rotation(d1_tmp, U')
         e_tmp = e
-        
+
         return e
     end
 
@@ -779,10 +784,11 @@ function cmf_oo(ints::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, ansatz
         norb = n_orb(ints)
         K = unpack_gradient(kappa, norb)
         U = exp(K)
-       
+
         ints_tmp = orbital_rotation(ints,U)
-        e, rdm1_dict, rdm2_dict = cmf_ci(ints_tmp, clusters, fspace, ansatze, orbital_rotation(d1_curr,U), 
-                                         tol_d1=tol_d1,tol_ci=tol_ci, verbose=verbose,use_pyscf=use_pyscf)
+        e, rdm1_dict, rdm2_dict = cmf_ci(ints_tmp, clusters, fspace, ansatze, orbital_rotation(d1_curr,U),
+                                         tol_d1=tol_d1, tol_ci=tol_ci, verbose=verbose, use_pyscf=use_pyscf,
+                                         sci_thresh=sci_thresh)
 
         gd1, gd2 = assemble_full_rdm(clusters, rdm1_dict, rdm2_dict)
         gout = build_orbital_gradient(ints_tmp, gd1, gd2)
@@ -1684,21 +1690,21 @@ end
 - `d1::RDM1`: Optimized 1RDM in the optimized orbital basis
 """
 
-function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fspace,ansatze::Vector{<:Ansatz}, dguess::RDM1{T}; 
-                    maxiter_oo      = 100, 
-                    maxiter_ci      = 100, 
-                    maxiter_d1      = 100, 
-                    tol_oo          = 1e-6, 
-                    tol_d1          = 1e-7, 
-                    tol_ci          = 1e-8, 
-                    verbose         = 0, 
+function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, ansatze::Vector{<:Ansatz}, dguess::RDM1{T};
+                    maxiter_oo      = 100,
+                    maxiter_ci      = 100,
+                    maxiter_d1      = 100,
+                    tol_oo          = 1e-6,
+                    tol_d1          = 1e-7,
+                    tol_ci          = 1e-8,
+                    verbose         = 0,
                     step_trust_region=0.95,
                     use_pyscf=true,
                     zero_intra_rots =true,
                     sequential      = false,
                     trust_region=false,
-                    use_linearsolve=true
-                    
+                    use_linearsolve=true,
+                    sci_thresh      = nothing
     ) where T
     #={{{=#
     println(" Solve OO-CMF with newton")
@@ -1725,16 +1731,17 @@ function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fsp
         d1.a .= tmp.a
         d1.b .= tmp.b
 
-        e, rdm1_dict, rdm2_dict = cmf_ci(ints, clusters, fspace,ansatze,d1, 
-                                         maxiter_d1 = maxiter_d1, 
-                                         maxiter_ci = maxiter_ci, 
-                                         tol_d1     = tol_d1, 
-                                         tol_ci     = tol_ci, 
-                                         verbose    = verbose, 
-                                         use_pyscf=use_pyscf,
-                                         sequential = sequential
+        e, rdm1_dict, rdm2_dict = cmf_ci(ints, clusters, fspace, ansatze, d1,
+                                         maxiter_d1 = maxiter_d1,
+                                         maxiter_ci = maxiter_ci,
+                                         tol_d1     = tol_d1,
+                                         tol_ci     = tol_ci,
+                                         verbose    = verbose,
+                                         use_pyscf  = use_pyscf,
+                                         sequential = sequential,
+                                         sci_thresh = sci_thresh
                                          )
-        
+
         gd1, gd2 = assemble_full_rdm(clusters, rdm1_dict, rdm2_dict)
         g_i = build_orbital_gradient(ints, gd1, gd2)
         # energy_computed=compute_energy(ints, gd1,gd2)
@@ -1912,19 +1919,19 @@ end
 - `d1::RDM1`: Optimized 1RDM in the optimized orbital basis
 """
 
-function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, dguess::RDM1{T}; 
-                    maxiter_oo      = 100, 
-                    maxiter_ci      = 100, 
-                    maxiter_d1      = 100, 
-                    tol_oo          = 1e-6, 
-                    tol_d1          = 1e-7, 
-                    tol_ci          = 1e-8, 
-                    verbose         = 0, 
+function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fspace, dguess::RDM1{T};
+                    maxiter_oo      = 100,
+                    maxiter_ci      = 100,
+                    maxiter_d1      = 100,
+                    tol_oo          = 1e-6,
+                    tol_d1          = 1e-7,
+                    tol_ci          = 1e-8,
+                    verbose         = 0,
                     step_trust_region=0.95,
                     use_pyscf=true,
                     sequential      = false,
                     trust_region=false,
-                    
+                    sci_thresh      = nothing
     ) where T
     #={{{=#
     println(" Solve OO-CMF with newton")
@@ -1948,14 +1955,15 @@ function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fsp
         d1.a .= tmp.a
         d1.b .= tmp.b
 
-        e, rdm1_dict, rdm2_dict = cmf_ci(ints, clusters, fspace,d1, 
-                                         maxiter_d1 = maxiter_d1, 
-                                         maxiter_ci = maxiter_ci, 
-                                         tol_d1     = tol_d1, 
-                                         tol_ci     = tol_ci, 
-                                         verbose    = verbose, 
-                                         use_pyscf=use_pyscf,
-                                         sequential = sequential)
+        e, rdm1_dict, rdm2_dict = cmf_ci(ints, clusters, fspace, d1,
+                                         maxiter_d1 = maxiter_d1,
+                                         maxiter_ci = maxiter_ci,
+                                         tol_d1     = tol_d1,
+                                         tol_ci     = tol_ci,
+                                         verbose    = verbose,
+                                         use_pyscf  = use_pyscf,
+                                         sequential = sequential,
+                                         sci_thresh = sci_thresh)
         
         gd1, gd2 = assemble_full_rdm(clusters, rdm1_dict, rdm2_dict)
         g_i = build_orbital_gradient(ints, gd1, gd2)

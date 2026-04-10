@@ -136,13 +136,33 @@ end
     @test isapprox(e_cmf, -3.205983033016, atol=1e-10)
 
     e_cmf, U_n, d1_n = ClusterMeanField.cmf_oo_newton(ints, clusters, init_fspace, ansatze,rdm1, maxiter_oo = 400,
-                           tol_oo=1e-6, 
-                           tol_d1=1e-9, 
+                           tol_oo=1e-6,
+                           tol_d1=1e-9,
                            tol_ci=1e-11,
-                           verbose=4, 
+                           verbose=4,
                            zero_intra_rots = false,
                            sequential=true)
     @test isapprox(e_cmf, -3.205983033016, atol=1e-10)
+
+    # --- sci_thresh passthrough tests ---
+    # cmf_oo with sci_thresh (tight SCI should reproduce FCI result)
+    e_cmf_sci, U_sci, d1_sci = cmf_oo(ints, clusters, init_fspace, ansatze, rdm1,
+                              verbose=0, gconv=1e-6, method="bfgs", sequential=true,
+                              sci_thresh=1e-8)
+    @test isapprox(e_cmf_sci, -3.205983033016, atol=1e-6)
+
+    # cmf_oo_newton with sci_thresh (tight SCI should reproduce FCI result)
+    e_cmf_sci_n, U_sci_n, d1_sci_n = ClusterMeanField.cmf_oo_newton(ints, clusters, init_fspace, ansatze, rdm1,
+                           maxiter_oo=400,
+                           tol_oo=1e-6,
+                           tol_d1=1e-9,
+                           tol_ci=1e-11,
+                           verbose=0,
+                           zero_intra_rots=true,
+                           sequential=true,
+                           sci_thresh=1e-8)
+    @test isapprox(e_cmf_sci_n, -3.205983033016, atol=1e-6)
+
     e_cmf, U, d1 = ClusterMeanField.cmf_oo_diis(ints, clusters, init_fspace,ansatze, rdm1,
                            maxiter_oo   = 500,
                            maxiter_ci   = 200,

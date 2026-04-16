@@ -76,6 +76,7 @@ Perform single CMF-CI iteration, returning new energy, and density
 """
 function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_rdm1::RDM1{T}, fspace; 
                           use_pyscf = true, 
+                          use_nosym = false,
                           verbose   = 1, 
                           sequential= false, 
                           spin_avg  = true, 
@@ -127,7 +128,11 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
             if use_pyscf
                 pyscf = pyimport("pyscf")
                 fci = pyimport("pyscf.fci")
-                cisolver = pyscf.fci.direct_spin1.FCI()
+                if use_nosym
+                    cisolver = pyscf.fci.direct_nosym.FCI()
+                else
+                    cisolver = pyscf.fci.direct_spin1.FCI()
+                end
                 cisolver.max_cycle = maxiter_ci 
                 cisolver.conv_tol = tol_ci
                 cisolver.conv_tol_residual = tol_ci
@@ -211,6 +216,7 @@ Perform single CMF-CI iteration, returning new energy, and density
 """
 function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_rdm1::RDM1{T}, fspace, ansatze::Vector{<:Ansatz}; 
                           use_pyscf = true, 
+                          use_nosym = false,
                           verbose   = 1, 
                           sequential= false, 
                           spin_avg  = true, 
@@ -262,7 +268,11 @@ function cmf_ci_iteration(ints::InCoreInts{T}, clusters::Vector{MOCluster}, in_r
             if use_pyscf && typeof(ansatz) == FCIAnsatz
                 pyscf = pyimport("pyscf")
                 fci = pyimport("pyscf.fci")
-                cisolver = pyscf.fci.direct_spin1.FCI()
+                if use_nosym
+                    cisolver = pyscf.fci.direct_nosym.FCI()
+                else
+                    cisolver = pyscf.fci.direct_spin1.FCI()
+                end
                 cisolver.max_cycle = maxiter_ci 
                 cisolver.conv_tol = tol_ci
                 cisolver.conv_tol_residual = tol_ci
@@ -351,6 +361,7 @@ function cmf_ci(ints, clusters, fspace, in_rdm1::RDM1;
                 tol_ci      = 1e-8, 
                 verbose     = 1,
                 use_pyscf = true, 
+                use_nosym = false,
                 sequential  = false)
     rdm1 = deepcopy(in_rdm1)
     energies = []
@@ -373,6 +384,7 @@ function cmf_ci(ints, clusters, fspace, in_rdm1::RDM1;
                                                         tol_ci      = tol_ci,
                                                         verbose     = verbose,
                                                         use_pyscf   = use_pyscf,
+                                                        use_nosym   = use_nosym,
                                                         sequential  = sequential
                                                        )
         rdm1_curr = assemble_full_rdm(clusters, rdm1_dict)
@@ -438,6 +450,7 @@ function cmf_ci(ints, clusters, fspace, ansatze::Vector{<:Ansatz}, in_rdm1::RDM1
                 tol_ci      = 1e-8, 
                 verbose     = 1,
                 use_pyscf = true, 
+                use_nosym = false,
                 sequential  = false) 
     rdm1 = deepcopy(in_rdm1)
     # println(size(rdm1))
@@ -461,6 +474,7 @@ function cmf_ci(ints, clusters, fspace, ansatze::Vector{<:Ansatz}, in_rdm1::RDM1
                                                         tol_ci      = tol_ci,
                                                         verbose     = verbose,
                                                         use_pyscf   = use_pyscf,
+                                                        use_nosym   = use_nosym,
                                                         sequential  = sequential
                                                        )
         rdm1_curr = assemble_full_rdm(clusters, rdm1_dict)
@@ -1644,6 +1658,7 @@ function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fsp
                     verbose         = 0, 
                     step_trust_region=0.95,
                     use_pyscf=true,
+                    use_nosym=false,
                     zero_intra_rots =true,
                     sequential      = false,
                     trust_region=false,
@@ -1682,6 +1697,7 @@ function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fsp
                                          tol_ci     = tol_ci, 
                                          verbose    = verbose, 
                                          use_pyscf=use_pyscf,
+                                         use_nosym=use_nosym,
                                          sequential = sequential
                                          )
         
@@ -1872,6 +1888,7 @@ function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fsp
                     verbose         = 0, 
                     step_trust_region=0.95,
                     use_pyscf=true,
+                    use_nosym=false,
                     sequential      = false,
                     trust_region=false,
                     
@@ -1905,6 +1922,7 @@ function cmf_oo_newton( ints_in::InCoreInts{T}, clusters::Vector{MOCluster}, fsp
                                          tol_ci     = tol_ci, 
                                          verbose    = verbose, 
                                          use_pyscf=use_pyscf,
+                                         use_nosym=use_nosym,
                                          sequential = sequential)
         
         gd1, gd2 = assemble_full_rdm(clusters, rdm1_dict, rdm2_dict)

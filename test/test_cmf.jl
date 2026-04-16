@@ -135,6 +135,25 @@ end
                            sequential=true)
     @test isapprox(e_cmf, -3.205983033016, atol=1e-10)
 
+    e_cmf, U_n, d1_n = ClusterMeanField.cmf_oo_newton(ints, clusters, init_fspace,rdm1, maxiter_oo = 400,
+                           tol_oo=1e-6, 
+                           tol_d1=1e-9, 
+                           tol_ci=1e-11,
+                           verbose=4, 
+                           use_nosym=true,
+                           sequential=true)
+    @test isapprox(e_cmf, -3.205983033016, atol=1e-10)
+
+    e_cmf, U_n, d1_n = ClusterMeanField.cmf_oo_newton(ints, clusters, init_fspace, ansatze,rdm1, maxiter_oo = 400,
+                           tol_oo=1e-6, 
+                           tol_d1=1e-9, 
+                           tol_ci=1e-11,
+                           verbose=4, 
+                           zero_intra_rots = true,
+                           use_nosym=true,
+                           sequential=true)
+    @test isapprox(e_cmf, -3.205983033016, atol=1e-10)
+
     e_cmf, U_n, d1_n = ClusterMeanField.cmf_oo_newton(ints, clusters, init_fspace, ansatze,rdm1, maxiter_oo = 400,
                            tol_oo=1e-6, 
                            tol_d1=1e-9, 
